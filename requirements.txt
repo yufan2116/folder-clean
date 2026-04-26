@@ -1,0 +1,29 @@
+# 文件夹清理 + 文件分类（第一层 / 第二层语义）
+# 安装：python -m pip install -r requirements.txt
+
+# Web API（文件夹清理前后端分离）
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+
+# PyTorch（按需可改用官方源指定 CPU/GPU 轮子）
+torch>=2.0.0
+
+# 第二层：OpenCLIP（图片/视频 CLIP）；无则回退 transformers CLIP
+open-clip-torch>=2.20.0
+transformers>=4.36.0
+pillow>=10.0.0
+numpy>=1.24.0
+
+# 视频抽帧
+opencv-python-headless>=4.8.0
+
+# 第二层：PaddleOCR
+paddlepaddle>=2.6.0
+paddleocr>=2.7.0
+
+# 文档正文
+pypdf>=4.0.0
+python-docx>=1.1.0
+
+# 流水线 Step 2：感知哈希（可选，未装则跳过）
+ImageHash>=4.3.0

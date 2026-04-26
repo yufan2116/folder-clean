@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>文件夹清理</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="header">
+    <h1>文件夹清理</h1>
+    <p class="sub">空目录与重复文件（MD5）· 前后端分离 Web 版</p>
+  </header>
+
+  <main class="main">
+    <section class="card">
+      <h2>扫描设置</h2>
+      <label class="field">
+        <span>根目录路径</span>
+        <div class="path-row">
+          <input type="text" id="scanRoot" placeholder="例如 D:\Photos 或 /home/user/data" autocomplete="off" />
+          <button type="button" id="btnPickFolder" class="btn">选择文件夹…</button>
+        </div>
+        <p class="hint">
+          「选择文件夹」会在<strong>运行本程序的电脑</strong>上打开系统对话框（与浏览器在同一台机器上使用时最方便）；远程访问时请直接在输入框填写服务器上的绝对路径。
+        </p>
+      </label>
+      <div class="field">
+        <span>重复检测扩展名（不选 = 全部类型）</span>
+        <div id="extChecks" class="ext-grid"></div>
+        <p class="hint">与桌面版相同的默认列表；可勾选限制扫描类型以加快速度。</p>
+      </div>
+      <div class="actions">
+        <button type="button" id="btnScan" class="btn primary">开始扫描</button>
+        <button type="button" id="btnStop" class="btn" disabled>停止监听</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>进度</h2>
+      <div id="progressBar" class="progress-wrap">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <p id="statusLine" class="status">请输入目录后点击「开始扫描」。</p>
+    </section>
+
+    <section class="card">
+      <h2>空文件夹 <span id="emptyCount" class="badge">0</span></h2>
+      <div class="toolbar">
+        <button type="button" id="btnEmptyAll" class="btn small">全选</button>
+        <button type="button" id="btnEmptyNone" class="btn small">取消</button>
+        <button type="button" id="btnDelEmpty" class="btn danger small">删除所选…</button>
+      </div>
+      <div id="emptyList" class="list"></div>
+    </section>
+
+    <section class="card">
+      <h2>重复文件组 <span id="dupCount" class="badge">0</span></h2>
+      <p class="hint">勾选表示<strong>保留</strong>；可多选保留多个副本，未勾选的将在确认后删除。每组至少保留一个。支持图片 / 部分视频首帧缩略图。</p>
+      <div id="dupGroups" class="dup-groups"></div>
+      <button type="button" id="btnDelDup" class="btn danger">删除重复（按每组保留项）…</button>
+    </section>
+
+    <section class="card">
+      <h2>大文件分析</h2>
+      <div class="inline-row">
+        <label>TOP N <input type="number" id="topLarge" min="1" max="10000" value="200" /></label>
+        <button type="button" id="btnLarge" class="btn">分析大文件</button>
+      </div>
+      <div id="largeList" class="list mono"></div>
+    </section>
+
+    <section class="card">
+      <h2>最近文件 & 未使用文件</h2>
+      <div class="inline-row">
+        <label>TOP N <input type="number" id="topTime" min="1" max="10000" value="200" /></label>
+        <button type="button" id="btnRecent" class="btn">分析最近文件</button>
+        <button type="button" id="btnUnused" class="btn">分析未使用文件</button>
+      </div>
+      <h3 class="subh">最近文件</h3>
+      <div id="recentList" class="list mono"></div>
+      <h3 class="subh">未使用文件（按 atime）</h3>
+      <div id="unusedList" class="list mono"></div>
+    </section>
+
+    <section class="card">
+      <h2>垃圾文件清理</h2>
+      <div class="inline-row">
+        <label><input type="checkbox" id="chkBrowserCache" /> 包含浏览器缓存（Chrome/Edge）</label>
+        <button type="button" id="btnJunk" class="btn">扫描垃圾文件</button>
+        <button type="button" id="btnDelJunk" class="btn danger">删除勾选垃圾文件</button>
+      </div>
+      <div id="junkList" class="list"></div>
+    </section>
+
+    <section class="card">
+      <h2>相似图片（感知哈希 dHash + pHash）</h2>
+      <p class="hint">在扫描根目录下<strong>递归</strong>查找图片，扩展名与界面「重复检测」中的图片类型一致；单张文件约 <strong>25MB</strong> 以内才会纳入候选。候选按目录遍历顺序截取，最多「最多分析」张，再对能成功打开的图片计算 <strong>dHash + pHash</strong>（无需 GPU/深度学习模型）并分组。<strong>自动归类</strong>仍使用 CLIP，与本功能独立。</p>
+      <ul class="clip-param-hint">
+        <li><strong>阈值</strong>（0.75～0.995）：综合相似度 sim = 1 − (dHash 汉明距离 + pHash 汉明距离) / 128，两图 sim ≥ 阈值时可能进同一组（并查集传递）。<strong>越高越严</strong>。</li>
+        <li><strong>最多分析</strong>：候选图片数量的<strong>上限</strong>（过滤扩展名与大小后，再取前 N 张）。根目录下图片很多时，未进入候选的不会参与本次计算。</li>
+        <li><strong>批大小</strong>：历史参数，当前感知哈希为逐张计算，<strong>可忽略</strong>。</li>
+      </ul>
+      <div class="inline-row wrap">
+        <label>阈值 <input type="number" id="clipThr" min="0.75" max="0.995" step="0.005" value="0.88" /></label>
+        <label>最多分析 <input type="number" id="clipMax" min="20" max="2000" value="120" /></label>
+        <label>批大小 <input type="number" id="clipBatch" min="1" max="64" value="8" /></label>
+        <button type="button" id="btnClip" class="btn">分析相似图片</button>
+        <button type="button" id="btnClipContinue" class="btn">继续查找</button>
+        <button type="button" id="btnDelClip" class="btn danger">删除未保留相似图</button>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="btnClipKeepAll" class="btn small">全选保留</button>
+        <button type="button" id="btnClipKeepNone" class="btn small">取消全选保留</button>
+      </div>
+      <p class="hint"><strong>继续查找</strong>：请先在每组里勾选要<strong>保留</strong>的图片（可多选）；点击后将这些路径作为<strong>种子</strong>，再与<strong>未进入上一轮候选</strong>的图片合并（仍受「最多分析」上限），重新跑感知哈希分组。需先完成至少一次「分析相似图片」。</p>
+      <details id="clipScopeDetails" class="clip-details" hidden>
+        <summary>本次分析范围：候选 <span id="clipCandCount">0</span> 张 · 成功计算 <span id="clipOkCount">0</span> · 跳过 <span id="clipSkipCount">0</span>（展开查看路径）</summary>
+        <p class="hint">「成功计算」即实际参与 dHash/pHash 的文件；「跳过」多为无法解码的图片。路径相对根目录显示，双击一行可打开所在文件夹。</p>
+        <h4 class="subh">成功参与哈希的图片</h4>
+        <div id="clipAnalyzedList" class="list mono"></div>
+        <h4 class="subh">候选但未参与</h4>
+        <div id="clipSkippedList" class="list mono"></div>
+      </details>
+      <div id="clipGroups" class="dup-groups"></div>
+    </section>
+
+    <section class="card">
+      <h2>自动归类</h2>
+      <p class="hint">结果仅用于辅助决策：会显示文件、归类标签、候选标签和建议动作；默认不会自动创建文件夹、不会自动移动文件，请人工确认后手动整理。</p>
+      <div class="inline-row wrap">
+        <label>扫描上限 <input type="number" id="clsLimit" min="1" max="2000" value="120" /></label>
+        <label><input type="checkbox" id="clsOcr" checked /> 图片 OCR</label>
+        <label><input type="checkbox" id="clsEmbed" /> 图像向量特征</label>
+        <button type="button" id="btnClassify" class="btn">开始自动归类</button>
+        <button type="button" id="btnClassifyPlan" class="btn">生成分类待办清单</button>
+        <button type="button" id="btnClassifyExport" class="btn">导出待办 CSV（不执行）</button>
+        <button type="button" id="btnClassifyApply" class="btn danger">执行勾选待办（移动）</button>
+      </div>
+      <div id="classifyList" class="list mono"></div>
+      <h3 class="subh">分类待办清单 <span id="classifyPlanCount" class="badge">0</span></h3>
+      <p class="hint">先生成清单，再勾选确认执行。执行时会在根目录下按标签创建 `分类建议\标签名` 目录（如不存在），并移动勾选文件。</p>
+      <div id="classifyPlanList" class="list mono"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    API 文档：<code>/docs</code> · 仅建议在受信环境本地使用（默认绑定 127.0.0.1）
+  </footer>
+
+  <div id="floatingProgress" class="floating-progress" hidden>
+    <div class="floating-progress__title">任务进度</div>
+    <div class="progress-wrap floating-progress__bar">
+      <div id="floatingProgressFill" class="progress-fill"></div>
+    </div>
+    <div id="floatingProgressText" class="floating-progress__text">等待任务开始…</div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>
